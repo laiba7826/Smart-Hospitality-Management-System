@@ -77,4 +77,4 @@ Demo magic values: card numbers ending `0002` are declined; online token `fail` 
 =======
 # Smart-Hospitality-Management-System
 Smart Hospitality Management System is a full-stack application for managing room bookings, customers, payments, and notifications. It follows MVC architecture and implements five design patterns: Strategy, Observer, Builder, Facade, and State, ensuring flexibility, modularity, and maintainability.
->>>>>>> 5475f05d4035eccf8ec4b2cb52391c9b1bb9d2f5
+
