@@ -1,0 +1,59 @@
+### Works with the VS Code "REST Client" extension or IntelliJ HTTP client. Server: uvicorn app.main:app
+
+@base = http://127.0.0.1:8000/api/v1
+
+### Catalog + availability
+GET {{base}}/catalog
+
+###
+GET {{base}}/rooms/availability?room_type=double&check_in=2027-02-01&check_out=2027-02-04
+
+### 1) Create booking (Builder). Dates must be in the future. Returns booking id (assume 1 on a fresh DB)
+POST {{base}}/bookings
+Content-Type: application/json
+
+{
+  "guest": {"name": "Sara Ali", "email": "sara@example.com", "phone": "+923331234567"},
+  "room_type": "double",
+  "check_in": "2027-02-01",
+  "check_out": "2027-02-04",
+  "adults": 2,
+  "add_ons": ["breakfast"],
+  "package": "business"
+}
+
+### 2a) Pay: Cash on Delivery  (Strategy #1)
+POST {{base}}/bookings/1/payments
+Content-Type: application/json
+
+{"method": "cash_on_delivery"}
+
+### 2b) Pay: Card  (Strategy #2)  -- use on a different PENDING booking
+POST {{base}}/bookings/1/payments
+Content-Type: application/json
+
+{"method": "card", "card_number": "4242 4242 4242 4242", "card_holder": "Sara Ali", "expiry": "12/40", "cvv": "123"}
+
+### 2c) Pay: Online  (Strategy #3)  -- use on a different PENDING booking
+POST {{base}}/bookings/1/payments
+Content-Type: application/json
+
+{"method": "online", "provider": "paypal", "token": "tok_abc"}
+
+### 3) Housekeeping: room ready (Observer event ROOM_READY)
+POST {{base}}/bookings/1/room-ready
+
+### 4) Check in (State: CONFIRMED -> CHECKED_IN)
+POST {{base}}/bookings/1/check-in
+
+### 5) Check out (State: CHECKED_IN -> CHECKED_OUT)
+POST {{base}}/bookings/1/check-out
+
+### Inspect booking + notifications
+GET {{base}}/bookings/1
+
+###
+GET {{base}}/bookings/1/notifications
+
+### Cancel (only from PENDING or CONFIRMED)
+POST {{base}}/bookings/1/cancel
