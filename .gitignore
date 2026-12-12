@@ -1,0 +1,10 @@
+﻿__pycache__/
+*.py[cod]
+*.class
+.venv/
+venv/
+.env
+hotel.db
+*.sqlite
+*.sqlite3
+.pytest_cache/
