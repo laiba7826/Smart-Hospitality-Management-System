@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # Smart Hospitality Management System (FastAPI + SQLite)
 
 MVC backend demonstrating five design patterns: **Strategy, Observer, Builder, Facade, State**.
