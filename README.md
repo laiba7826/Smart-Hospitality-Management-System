@@ -73,7 +73,3 @@ Demo magic values: card numbers ending `0002` are declined; online token `fail` 
 * No auth; add a dependency on the routers for guest/staff roles (room-ready/check-in/out are staff actions).
 * Check-in is not date-restricted so the demo can run in one sitting. PENDING bookings hold a room until paid or cancelled; add an expiry job if needed.
 * Allocation is race-safe enough for SQLite demos; for PostgreSQL use `SELECT ... FOR UPDATE` or an exclusion constraint.
-=======
-# Smart-Hospitality-Management-System
-Smart Hospitality Management System is a full-stack application for managing room bookings, customers, payments, and notifications. It follows MVC architecture and implements five design patterns: Strategy, Observer, Builder, Facade, and State, ensuring flexibility, modularity, and maintainability.
-
