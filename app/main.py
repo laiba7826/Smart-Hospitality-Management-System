@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app import database
-from app.controllers import booking_controller, room_controller
+from app.routes import booking, guest_requests, room, staff
 from app.models.errors import HotelError
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
@@ -35,30 +35,34 @@ app = FastAPI(title="Smart Hospitality Management System", version="1.0.0", life
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
     allow_headers=["*"],
 )
-app.include_router(room_controller.router)
-app.include_router(booking_controller.router)
+app.include_router(room.router)
+app.include_router(booking.router)
+app.include_router(staff.router)
+app.include_router(guest_requests.router)
 
-FRONTEND_ROOT = Path(__file__).resolve().parents[2]
-FRONTEND_PAGES = {"index", "login", "register", "dashboard"}
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+TEMPLATES_ROOT = PROJECT_ROOT / "templates"
+STATIC_ROOT = PROJECT_ROOT / "static"
+FRONTEND_PAGES = {"index", "login", "register", "dashboard", "housekeeping", "guest", "admin"}
 
 
 @app.get("/", include_in_schema=False)
 def frontend_home():
-    return FileResponse(FRONTEND_ROOT / "index.html")
+    return FileResponse(TEMPLATES_ROOT / "index.html")
 
 
 @app.get("/{page}.html", include_in_schema=False)
 def frontend_page(page: str):
     if page not in FRONTEND_PAGES:
         return JSONResponse(status_code=404, content={"detail": "Not found"})
-    return FileResponse(FRONTEND_ROOT / f"{page}.html")
+    return FileResponse(TEMPLATES_ROOT / f"{page}.html")
 
 
-app.mount("/css", StaticFiles(directory=FRONTEND_ROOT / "css"), name="frontend-css")
-app.mount("/js", StaticFiles(directory=FRONTEND_ROOT / "js"), name="frontend-js")
+app.mount("/css", StaticFiles(directory=STATIC_ROOT / "css"), name="frontend-css")
+app.mount("/js", StaticFiles(directory=STATIC_ROOT / "js"), name="frontend-js")
 
 
 @app.exception_handler(HotelError)

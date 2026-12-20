@@ -30,9 +30,23 @@ class BookingStateError(HotelError):           # raised by State classes
     status_code = 409
 
 
+class RoomStateError(HotelError):              # raised by the room State pattern
+    status_code = 409
+
+
+class RoomInUseError(HotelError):              # room has booking history
+    status_code = 409
+
+
 class PaymentValidationError(HotelError):      # raised by Strategies
     status_code = 422
 
 
 class PaymentFailedError(HotelError):          # raised by Facade when a Strategy declines
     status_code = 402
+
+
+class ForbiddenError(HotelError):
+    status_code = 403
+
+

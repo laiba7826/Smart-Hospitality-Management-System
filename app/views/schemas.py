@@ -31,6 +31,16 @@ class BookingCreateRequest(BaseModel):
     package: Optional[Literal["honeymoon", "business"]] = None     # applied via the Builder's Director
 
 
+class BookingUpdateRequest(BaseModel):
+    guest: Optional[GuestIn] = None
+    room_type: Optional[Literal["single", "double", "suite"]] = None
+    check_in: Optional[date] = None
+    check_out: Optional[date] = None
+    adults: Optional[int] = Field(None, ge=1, le=4)
+    add_ons: Optional[List[str]] = None
+    special_requests: Optional[str] = Field(None, max_length=500)
+
+
 class PaymentRequest(BaseModel):
     """One flat shape for all methods; the chosen Strategy validates the fields it needs."""
     method: Literal["cash_on_delivery", "card", "online"]
@@ -58,6 +68,50 @@ class RoomOut(BaseModel):
     number: str
     room_type: str
     price_per_night: float
+    status: str
+    amenities: List[str]
+    assigned_staff_id: Optional[int]
+
+
+class RoomCreateRequest(BaseModel):
+    number: str = Field(min_length=1, max_length=20)
+    room_type: Literal["single", "double", "suite"]
+    price_per_night: float = Field(gt=0)
+    amenities: List[str] = []
+    assigned_staff_id: Optional[int] = None
+
+
+class RoomUpdateRequest(BaseModel):
+    number: Optional[str] = Field(None, min_length=1, max_length=20)
+    room_type: Optional[Literal["single", "double", "suite"]] = None
+    price_per_night: Optional[float] = Field(None, gt=0)
+    amenities: Optional[List[str]] = None
+    assigned_staff_id: Optional[int] = None
+
+
+class RoomAssignmentRequest(BaseModel):
+    staff_id: int
+
+
+class StaffOut(BaseModel):
+    id: int
+    name: str
+    email: str
+    role: Literal["receptionist", "housekeeping", "admin"]
+    active: bool
+
+
+class StaffCreateRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+    email: str = Field(pattern=EMAIL_RE)
+    role: Literal["receptionist", "housekeeping", "admin"]
+
+
+class StaffUpdateRequest(BaseModel):
+    name: Optional[str] = Field(None, min_length=2, max_length=100)
+    email: Optional[str] = Field(None, pattern=EMAIL_RE)
+    role: Optional[Literal["receptionist", "housekeeping", "admin"]] = None
+    active: Optional[bool] = None
 
 
 class PricingOut(BaseModel):
@@ -65,6 +119,9 @@ class PricingOut(BaseModel):
     room_total: float
     add_ons: Dict[str, float]
     add_ons_total: float
+    surcharge: float
+    tax: float
+    rule: str
     total: float
 
 
@@ -113,6 +170,43 @@ class AvailabilityOut(BaseModel):
     check_out: date
     available_count: int
     rooms: List[RoomOut]
+
+
+class AnalyticsOut(BaseModel):
+    room_count: int
+    occupied_count: int
+    occupancy_rate: float
+    revenue: float
+    booking_count: int
+    most_booked_room_type: Optional[str]
+    most_booked_room_count: int
+
+
+class PricingRuleOut(BaseModel):
+    rule: Literal["standard", "weekend", "peak_occupancy"]
+    surcharge_rate: float = Field(ge=0, le=1)
+    tax_rate: float = Field(ge=0, le=1)
+
+
+class PricingRuleUpdateRequest(BaseModel):
+    surcharge_rate: float = Field(ge=0, le=1)
+    tax_rate: float = Field(ge=0, le=1)
+
+
+class GuestRequestOut(BaseModel):
+    id: int
+    booking_id: int
+    request: str
+    status: Literal["OPEN", "IN_PROGRESS", "COMPLETED"]
+    created_at: str
+    updated_at: str
+    booking_state: str
+    guest_name: str
+    room_number: str
+
+
+class GuestRequestUpdateRequest(BaseModel):
+    status: Literal["OPEN", "IN_PROGRESS", "COMPLETED"]
 
 
 class ErrorBody(BaseModel):

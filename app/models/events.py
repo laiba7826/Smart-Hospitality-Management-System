@@ -19,6 +19,7 @@ class BookingEventType(str, Enum):
     ROOM_READY = "room_ready"
     CHECKED_IN = "checked_in"
     CHECKED_OUT = "checked_out"
+    HOUSEKEEPING_UPDATE = "housekeeping_update"
     BOOKING_CANCELLED = "booking_cancelled"
 
 

@@ -7,6 +7,7 @@ from typing import List, Optional
 
 from app.models.booking_state import BookingState, PENDING, state_from_name
 from app.models.events import BookingEventType
+from app.models.room_state import RoomState, AVAILABLE, room_state_from_name
 
 
 @dataclass
@@ -18,11 +19,47 @@ class Guest:
 
 
 @dataclass
+class Staff:
+    name: str
+    email: str
+    role: str
+    active: bool = True
+    id: Optional[int] = None
+
+
+@dataclass
 class Room:
     id: int
     number: str
     room_type: str
     price_per_night: float
+    status: str = AVAILABLE.name
+    amenities: List[str] = field(default_factory=list)
+    assigned_staff_id: Optional[int] = None
+    _state: RoomState = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self):
+        self._state = room_state_from_name(self.status)
+
+    @property
+    def state(self) -> RoomState:
+        return self._state
+
+    def _transition_to(self, new_state: RoomState) -> None:
+        self._state = new_state
+        self.status = new_state.name
+
+    def reserve(self) -> None:
+        self._state.reserve(self)
+
+    def occupy(self) -> None:
+        self._state.occupy(self)
+
+    def needs_cleaning(self) -> None:
+        self._state.needs_cleaning(self)
+
+    def make_available(self) -> None:
+        self._state.make_available(self)
 
 
 @dataclass
@@ -44,6 +81,9 @@ class Booking:
     payment_method: Optional[str] = None
     payment_status: str = "UNPAID"
     payment_reference: Optional[str] = None
+    surcharge_amount: float = 0.0
+    tax_amount: float = 0.0
+    pricing_rule: str = "standard"
     created_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat(timespec="seconds"))
     id: Optional[int] = None
     _state: BookingState = field(init=False, repr=False, compare=False)

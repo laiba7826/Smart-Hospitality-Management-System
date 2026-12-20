@@ -72,6 +72,7 @@ class _PersistingNotifier(BookingObserver):
         E.ROOM_READY: "Good news {guest_name}: room {room_number} is ready for check-in.",
         E.CHECKED_IN: "Welcome, {guest_name}! You are checked in to room {room_number}.",
         E.CHECKED_OUT: "Thanks for staying with us, {guest_name}. Checkout for booking #{booking_id} complete.",
+        E.HOUSEKEEPING_UPDATE: "Room {room_number} needs cleaning after booking #{booking_id}.",
         E.BOOKING_CANCELLED: "Booking #{booking_id} was cancelled. Refund status: {refund_status}.",
     }
 
@@ -109,6 +110,14 @@ class InAppNotifier(_PersistingNotifier):
     channel = "in_app"
 
 
+class HousekeepingNotifier(_PersistingNotifier):
+    """[Observer] Concrete observer: housekeeping queue."""
+    channel = "housekeeping"
+
+    def _recipient(self, event):
+        return "housekeeping"
+
+
 def build_default_event_bus(conn: sqlite3.Connection) -> BookingEventSubject:
     """
     [Observer] Wires observers to the subject. Built per request so observers share the request's
@@ -117,5 +126,6 @@ def build_default_event_bus(conn: sqlite3.Connection) -> BookingEventSubject:
     bus = BookingEventSubject()
     bus.subscribe(EmailNotifier(conn))
     bus.subscribe(InAppNotifier(conn))
+    bus.subscribe(HousekeepingNotifier(conn), E.HOUSEKEEPING_UPDATE)
     bus.subscribe(SMSNotifier(conn), E.BOOKING_CONFIRMED, E.ROOM_READY, E.BOOKING_CANCELLED)
     return bus

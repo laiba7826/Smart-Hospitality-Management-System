@@ -1,7 +1,17 @@
 """End-to-end flows over HTTP. Each test names the pattern(s) it exercises."""
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, timedelta
+import time
+
 import pytest
 
 from tests.conftest import PAYMENTS
+from app import database
+from app.models.booking_builder import BookingBuilder
+from app.models.errors import NoAvailabilityError
+from app.models.facade import HotelBookingFacade
+from app.models.observers import build_default_event_bus
+from app.models.repositories import RoomRepository
 
 API = "/api/v1"
 
@@ -18,7 +28,7 @@ def test_full_lifecycle_for_each_payment_method(client, booking_payload, method)
     b = create(client, booking_payload())
     bid = b["id"]
     assert b["state"] == "PENDING" and b["payment"]["status"] == "UNPAID"
-    assert b["pricing"]["total"] == 3 * 120 + 3 * 12            # [Builder] priced the stay
+    assert b["pricing"]["total"] == round((3 * 120 + 3 * 12) * 1.10, 2)
 
     r = client.post(f"{API}/bookings/{bid}/payments", json=PAYMENTS[method]).json()
     assert r["booking"]["state"] == "CONFIRMED"
@@ -102,7 +112,7 @@ def test_builder_validation_and_director_package(client, booking_payload):
     assert client.post(f"{API}/bookings", json=p).status_code == 422
     b = create(client, booking_payload(package="honeymoon", add_ons=["breakfast"]))   # breakfast de-duplicated
     assert b["add_ons"] == ["breakfast", "spa", "late_checkout"]
-    assert b["pricing"]["total"] == 360 + 36 + 60 + 20
+    assert b["pricing"]["total"] == round((360 + 36 + 60 + 20) * 1.10, 2)
 
 
 def test_availability_and_allocation(client, booking_payload):
@@ -115,3 +125,320 @@ def test_availability_and_allocation(client, booking_payload):
     client.post(f"{API}/bookings/{ids[0]}/cancel")
     assert client.get(f"{API}/rooms/availability", params=q).json()["available_count"] == 1
     assert client.get(f"{API}/bookings/999").status_code == 404
+
+
+def test_room_lifecycle_state_is_persisted(client, booking_payload):
+    """[Room State] reservation -> occupied -> needs cleaning -> available."""
+    b = create(client, booking_payload())
+    room_id = b["room"]["id"]
+
+    def room_status():
+        rooms = client.get(f"{API}/rooms").json()
+        return next(r["status"] for r in rooms if r["id"] == room_id)
+
+    assert room_status() == "RESERVED"
+    client.post(f"{API}/bookings/{b['id']}/payments", json=PAYMENTS["card"])
+    client.post(f"{API}/bookings/{b['id']}/room-ready")
+    client.post(f"{API}/bookings/{b['id']}/check-in")
+    assert room_status() == "OCCUPIED"
+
+    client.post(f"{API}/bookings/{b['id']}/check-out")
+    assert room_status() == "NEEDS_CLEANING"
+
+    r = client.post(f"{API}/rooms/{room_id}/cleaned")
+    assert r.status_code == 200 and r.json()["status"] == "AVAILABLE"
+    assert room_status() == "AVAILABLE"
+
+
+def test_checkout_publishes_housekeeping_notification(client, booking_payload):
+    """[Observer] checkout creates a dedicated housekeeping update."""
+    b = create(client, booking_payload())
+    bid = b["id"]
+    client.post(f"{API}/bookings/{bid}/payments", json=PAYMENTS["card"])
+    client.post(f"{API}/bookings/{bid}/room-ready")
+    client.post(f"{API}/bookings/{bid}/check-in")
+
+    checkout = client.post(f"{API}/bookings/{bid}/check-out")
+    assert checkout.status_code == 200
+    assert checkout.json()["events_published"] == [
+        "checked_out",
+        "housekeeping_update",
+    ]
+
+    queue = client.get(f"{API}/housekeeping/notifications").json()
+    assert queue
+    assert queue[0]["event"] == "housekeeping_update"
+    assert queue[0]["channel"] == "housekeeping"
+    assert queue[0]["recipient"] == "housekeeping"
+
+
+def test_weekend_pricing_is_exposed_by_api(client, booking_payload):
+    """[Pricing Strategy] weekend rule is persisted and returned in the booking."""
+    today = date.today()
+    check_in = today + timedelta(days=(4 - today.weekday()) % 7)
+    check_out = check_in + timedelta(days=2)
+    b = create(client, booking_payload(
+        check_in=check_in.isoformat(),
+        check_out=check_out.isoformat(),
+        add_ons=[],
+    ))
+
+    assert b["pricing"]["rule"] == "weekend"
+    assert b["pricing"]["surcharge"] == 36.0
+    assert b["pricing"]["tax"] == 27.6
+    assert b["pricing"]["total"] == 303.6
+
+
+def test_modify_pending_booking_rebuilds_validated_draft(client, booking_payload):
+    """[Facade + Builder] PATCH updates details and recalculates pricing."""
+    original = create(client, booking_payload())
+    update = {
+        "guest": {
+            "name": "Updated Guest",
+            "email": "updated@example.com",
+            "phone": "+923009876543",
+        },
+        "room_type": "suite",
+        "adults": 3,
+        "add_ons": ["spa"],
+        "special_requests": "High floor",
+    }
+    r = client.patch(f"{API}/bookings/{original['id']}", json=update)
+    assert r.status_code == 200, r.text
+    modified = r.json()["booking"]
+
+    assert modified["guest"]["name"] == "Updated Guest"
+    assert modified["room"]["room_type"] == "suite"
+    assert modified["adults"] == 3
+    assert modified["add_ons"] == ["spa"]
+    assert modified["special_requests"] == "High floor"
+    assert modified["pricing"]["total"] > original["pricing"]["total"]
+    assert modified["state"] == "PENDING"
+    assert modified["payment"]["status"] == "UNPAID"
+
+
+def test_modify_rejects_paid_or_invalid_booking(client, booking_payload):
+    """Only PENDING bookings can be modified; invalid add-ons stay rejected."""
+    pending = create(client, booking_payload())
+    assert client.patch(
+        f"{API}/bookings/{pending['id']}", json={"add_ons": ["jetski"]}
+    ).status_code == 422
+
+    client.post(
+        f"{API}/bookings/{pending['id']}/payments",
+        json=PAYMENTS["card"],
+    )
+    assert client.patch(
+        f"{API}/bookings/{pending['id']}", json={"adults": 3}
+    ).status_code == 409
+
+
+def test_concurrent_bookings_cannot_double_allocate(
+    client, booking_payload, monkeypatch,
+):
+    """BEGIN IMMEDIATE makes the availability check and allocation atomic."""
+    payload = booking_payload(room_type="suite")
+    create(client, payload)
+    draft = (BookingBuilder()
+             .for_guest(**payload["guest"])
+             .room_type(payload["room_type"])
+             .check_in(date.fromisoformat(payload["check_in"]))
+             .check_out(date.fromisoformat(payload["check_out"]))
+             .adults(payload["adults"])
+             .build())
+    original = RoomRepository.list_available
+
+    def slow_available(self, *args, **kwargs):
+        time.sleep(0.20)
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(RoomRepository, "list_available", slow_available)
+
+    def allocate():
+        conn = database.connect()
+        try:
+            facade = HotelBookingFacade(conn, build_default_event_bus(conn))
+            facade.create_booking(draft)
+            return "created"
+        except NoAvailabilityError:
+            return "no_availability"
+        finally:
+            conn.close()
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = list(executor.map(lambda _: allocate(), range(2)))
+
+    assert results.count("created") == 1
+    assert results.count("no_availability") == 1
+
+
+def test_admin_analytics_snapshot(client, booking_payload):
+    """[Analytics] occupancy, revenue, and top room type come from SQLite."""
+    first = create(client, booking_payload(room_type="double"))
+    second = create(client, booking_payload(room_type="double"))
+    client.post(
+        f"{API}/bookings/{first['id']}/payments",
+        json=PAYMENTS["card"],
+    )
+
+    analytics = client.get(f"{API}/analytics").json()
+    assert analytics["room_count"] == 8
+    assert analytics["booking_count"] == 2
+    assert analytics["most_booked_room_type"] == "double"
+    assert analytics["most_booked_room_count"] == 2
+    assert analytics["revenue"] == first["pricing"]["total"]
+    assert analytics["occupied_count"] == 0
+    assert analytics["occupancy_rate"] == 0.0
+
+
+def test_room_amenities_are_persisted_and_exposed(client):
+    """Room amenities are stored as JSON and returned by the room API."""
+    rooms = client.get(f"{API}/rooms").json()
+    assert rooms
+    assert rooms[0]["amenities"] == ["Wi-Fi", "Air conditioning"]
+
+
+def test_room_crud_and_safe_delete(client, booking_payload):
+    """Admin can create/update rooms; delete is blocked after booking history."""
+    created = client.post(f"{API}/rooms", json={
+        "number": "401",
+        "room_type": "suite",
+        "price_per_night": 300,
+        "amenities": ["Wi-Fi", "Ocean view"],
+    })
+    assert created.status_code == 201, created.text
+    room_id = created.json()["id"]
+
+    updated = client.patch(f"{API}/rooms/{room_id}", json={
+        "price_per_night": 325,
+        "amenities": ["Wi-Fi", "Balcony"],
+    })
+    assert updated.status_code == 200
+    assert updated.json()["price_per_night"] == 325
+    assert updated.json()["amenities"] == ["Wi-Fi", "Balcony"]
+
+    assert client.delete(f"{API}/rooms/{room_id}").status_code == 204
+    assert client.get(f"{API}/rooms").json()[-1]["number"] != "401"
+
+    in_use = client.post(f"{API}/rooms", json={
+        "number": "402",
+        "room_type": "suite",
+        "price_per_night": 300,
+        "amenities": [],
+    }).json()
+    booking = create(client, booking_payload(room_type="suite"))
+    assert client.delete(f"{API}/rooms/{booking['room']['id']}").status_code == 409
+
+
+def test_staff_crud(client):
+    """Admin can create, update, list, and delete staff records."""
+    created = client.post(f"{API}/staff", json={
+        "name": "Maya Khan",
+        "email": "maya@example.com",
+        "role": "housekeeping",
+    })
+    assert created.status_code == 201, created.text
+    staff_id = created.json()["id"]
+
+    updated = client.patch(f"{API}/staff/{staff_id}", json={
+        "role": "receptionist",
+        "active": False,
+    })
+    assert updated.status_code == 200
+    assert updated.json()["role"] == "receptionist"
+    assert updated.json()["active"] is False
+
+    staff = client.get(f"{API}/staff").json()
+    assert any(item["id"] == staff_id for item in staff)
+
+    assert client.delete(f"{API}/staff/{staff_id}").status_code == 204
+
+
+def test_pricing_rules_can_be_configured(client, booking_payload):
+    """Admin can change surcharge/tax and the next booking uses the config."""
+    rules = client.get(f"{API}/pricing-rules").json()
+    assert {r["rule"] for r in rules} == {
+        "standard", "weekend", "peak_occupancy"
+    }
+
+    r = client.patch(f"{API}/pricing-rules/weekend", json={
+        "surcharge_rate": 0.20,
+        "tax_rate": 0.12,
+    })
+    assert r.status_code == 200
+    assert r.json()["surcharge_rate"] == 0.20
+
+    today = date.today()
+    check_in = today + timedelta(days=(4 - today.weekday()) % 7)
+    booking = create(client, booking_payload(
+        check_in=check_in.isoformat(),
+        check_out=(check_in + timedelta(days=2)).isoformat(),
+        add_ons=[],
+    ))
+    assert booking["pricing"]["rule"] == "weekend"
+    assert booking["pricing"]["surcharge"] == 48.0
+    assert booking["pricing"]["tax"] == 34.56
+    assert booking["pricing"]["total"] == 322.56
+
+
+def test_guest_request_queue_and_status_update(client, booking_payload):
+    """Special requests are persisted and reception can update their status."""
+    booking = create(client, booking_payload(
+        special_requests="Please prepare a quiet room"
+    ))
+    queue = client.get(f"{API}/guest-requests").json()
+    request = next(r for r in queue if r["booking_id"] == booking["id"])
+    assert request["request"] == "Please prepare a quiet room"
+    assert request["status"] == "OPEN"
+
+    updated = client.patch(
+        f"{API}/guest-requests/{request['id']}",
+        json={"status": "IN_PROGRESS"},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["status"] == "IN_PROGRESS"
+
+
+def test_housekeeping_room_assignment(client, booking_payload):
+    """Admin can assign a cleaning room to a housekeeping staff member."""
+    staff = client.get(f"{API}/staff").json()[0]
+    booking = create(client, booking_payload())
+    bid = booking["id"]
+    client.post(f"{API}/bookings/{bid}/payments", json=PAYMENTS["card"])
+    client.post(f"{API}/bookings/{bid}/room-ready")
+    client.post(f"{API}/bookings/{bid}/check-in")
+    client.post(f"{API}/bookings/{bid}/check-out")
+
+    assigned = client.patch(
+        f"{API}/rooms/{booking['room']['id']}/assign",
+        json={"staff_id": staff["id"]},
+    )
+    assert assigned.status_code == 200
+    assert assigned.json()["assigned_staff_id"] == staff["id"]
+
+    queue = client.get(
+        f"{API}/rooms/assigned/{staff['id']}"
+    ).json()
+    assert any(r["id"] == booking["room"]["id"] for r in queue)
+
+    current = client.get(f"{API}/rooms/assigned/current").json()
+    assert any(r["id"] == booking["room"]["id"] for r in current)
+
+
+def test_role_header_guard_rejects_wrong_role(client):
+    """A supplied wrong role gets 403; headerless compatibility remains."""
+    denied = client.post(
+        f"{API}/staff",
+        headers={"X-User-Role": "guest"},
+        json={"name": "Denied User", "email": "denied@example.com",
+              "role": "receptionist"},
+    )
+    assert denied.status_code == 403
+
+    allowed = client.post(
+        f"{API}/staff",
+        headers={"X-User-Role": "admin"},
+        json={"name": "Allowed User", "email": "allowed@example.com",
+              "role": "receptionist"},
+    )
+    assert allowed.status_code == 201
