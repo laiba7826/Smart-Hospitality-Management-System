@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Hospitality Management System</title>
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/staff.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">
+      <span class="brand-mark">H</span>
+      Smart Hospitality
+    </a>
+    <nav class="nav">
+      <a href="/" class="active">Home</a>
+      <a href="/guest.html">Guest</a>
+      <a href="/dashboard.html">Front desk</a>
+      <a href="/housekeeping.html">Housekeeping</a>
+      <a href="/admin.html">Admin</a>
+      <a href="/login.html">Login</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <h1>Smart Hospitality Management System</h1>
+      <p>
+        FastAPI + SQLite hotel booking platform demonstrating five GoF design patterns:
+        Strategy, Observer, Builder, Facade and State. Choose a portal below to explore the workflow.
+      </p>
+      <div class="row">
+        <a class="btn" href="/dashboard.html">Open front desk</a>
+        <a class="btn" href="/guest.html">Book a room</a>
+        <a class="btn" href="/docs">API docs</a>
+      </div>
+    </section>
+
+    <section class="grid grid-4" id="live-stats">
+      <div class="card"><div class="stat-label">Rooms</div><div class="stat" id="stat-rooms">—</div></div>
+      <div class="card"><div class="stat-label">Available now</div><div class="stat" id="stat-available">—</div></div>
+      <div class="card"><div class="stat-label">Room types</div><div class="stat" id="stat-types">—</div></div>
+      <div class="card"><div class="stat-label">Add-on services</div><div class="stat" id="stat-addons">—</div></div>
+    </section>
+
+    <section class="grid grid-2">
+      <a class="card portal-card" href="/guest.html">
+        <span class="icon">G</span>
+        <h2>Guest portal</h2>
+        <p class="muted">Browse rates, check availability, book a stay, pay by cash / card / online, and follow your notifications.</p>
+      </a>
+      <a class="card portal-card" href="/dashboard.html">
+        <span class="icon">F</span>
+        <h2>Front desk</h2>
+        <p class="muted">Create and modify bookings, take payments, mark rooms ready, check guests in and out, and work the guest-request queue.</p>
+      </a>
+      <a class="card portal-card" href="/housekeeping.html">
+        <span class="icon">H</span>
+        <h2>Housekeeping</h2>
+        <p class="muted">Large touch-first screen showing rooms that need cleaning, your assigned queue, and housekeeping notifications.</p>
+      </a>
+      <a class="card portal-card" href="/admin.html">
+        <span class="icon">A</span>
+        <h2>Admin</h2>
+        <p class="muted">Analytics, room inventory, staff management, pricing rules, and room-to-staff assignment.</p>
+      </a>
+    </section>
+
+    <section class="card">
+      <h2>Design patterns in this project (2 studied + 3 from the slide)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>#</th><th>Pattern</th><th>Category</th><th>Source</th><th>Where</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>1</td><td><strong>Strategy</strong></td><td>Behavioural</td><td>Studied</td><td><code>models/payment_strategies.py</code>, <code>models/pricing_strategies.py</code></td></tr>
+            <tr><td>2</td><td><strong>Observer</strong></td><td>Behavioural</td><td>Studied</td><td><code>models/observers.py</code></td></tr>
+            <tr><td>3</td><td><strong>Builder</strong></td><td>Creational</td><td>Slide</td><td><code>models/booking_builder.py</code></td></tr>
+            <tr><td>4</td><td><strong>Facade</strong></td><td>Structural</td><td>Slide</td><td><code>models/facade.py</code></td></tr>
+            <tr><td>5</td><td><strong>State</strong></td><td>Behavioural</td><td>Slide</td><td><code>models/booking_state.py</code>, <code>models/room_state.py</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div id="toasts"></div>
+  <script src="/js/api.js"></script>
+  <script>
+    async function loadStats() {
+      try {
+        const [rooms, catalog] = await Promise.all([api("/rooms"), api("/catalog")]);
+        qs("stat-rooms").textContent = rooms.length;
+        qs("stat-available").textContent = rooms.filter((r) => r.status === "AVAILABLE").length;
+        qs("stat-types").textContent = Object.keys(catalog.room_rates).length;
+        qs("stat-addons").textContent = Object.keys(catalog.add_ons).length;
+      } catch (err) {
+        toast(err.message, "error");
+      }
+    }
+    setRoleChip();
+    loadStats();
+  </script>
+</body>
+</html>

@@ -15,7 +15,10 @@ def client(tmp_path, monkeypatch):
 
 @pytest.fixture
 def booking_payload():
-    check_in = date.today() + timedelta(days=7)
+    # Next Monday so the default 3-night stay never touches Friday/Saturday weekend pricing.
+    today = date.today()
+    days_ahead = (7 - today.weekday()) % 7 or 7
+    check_in = today + timedelta(days=days_ahead)
 
     def make(**overrides):
         p = {"guest": {"name": "Ayesha Khan", "email": "ayesha@example.com", "phone": "+923001234567"},

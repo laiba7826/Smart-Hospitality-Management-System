@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Housekeeping · Smart Hospitality</title>
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/housekeeping.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-mark">H</span>Smart Hospitality</a>
+    <nav class="nav">
+      <a href="/">Home</a>
+      <a href="/dashboard.html">Front desk</a>
+      <a href="/housekeeping.html" class="active">Housekeeping</a>
+      <a href="/admin.html">Admin</a>
+      <a href="/login.html">Login</a>
+    </nav>
+    <span class="role-chip" id="role-chip">housekeeping</span>
+  </header>
+
+  <main class="container">
+    <div class="page-head">
+      <h1>Housekeeping</h1>
+      <p>Large, touch-friendly controls. Mark rooms cleaned to return them to availability.</p>
+    </div>
+
+    <div class="row">
+      <button class="btn btn-primary btn-lg" type="button" id="hk-refresh">Refresh queue</button>
+    </div>
+
+    <section class="grid grid-2">
+      <div class="card">
+        <h2>My assigned queue</h2>
+        <div class="list" id="assigned-list"><p class="empty">Loading…</p></div>
+      </div>
+      <div class="card">
+        <h2>Rooms needing cleaning</h2>
+        <div class="list" id="cleaning-list"><p class="empty">Loading…</p></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Housekeeping notifications (Observer)</h2>
+      <div id="hk-notifications"><p class="empty">Loading…</p></div>
+    </section>
+
+    <section class="card">
+      <h2>All rooms</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Room</th><th>Type</th><th>Status</th><th>Action</th></tr></thead>
+          <tbody id="hk-rooms"><tr><td colspan="4" class="empty">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div id="toasts"></div>
+  <script src="/js/api.js"></script>
+  <script src="/js/housekeeping.js"></script>
+</body>
+</html>

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Guest portal · Smart Hospitality</title>
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/guest.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-mark">H</span>Smart Hospitality</a>
+    <nav class="nav">
+      <a href="/">Home</a>
+      <a href="/guest.html" class="active">Guest</a>
+      <a href="/register.html">Profile</a>
+      <a href="/login.html">Login</a>
+    </nav>
+    <span class="role-chip" id="role-chip">guest</span>
+  </header>
+
+  <main class="container">
+    <div class="page-head">
+      <h1>Guest portal</h1>
+      <p>Check availability, build a booking, pay with the method you prefer, and follow your stay notifications.</p>
+    </div>
+
+    <section class="grid grid-2">
+      <div class="card" id="profile-card"></div>
+      <div class="card">
+        <h2>How payment works here</h2>
+        <p class="muted small">
+          Payments are simulated through interchangeable <strong>Strategy</strong> classes:
+          cash on delivery (collected at check-in), card (Luhn + expiry + CVV check), and online wallet.
+        </p>
+        <p class="muted small">Demo rules: card numbers ending in <code>0002</code> are declined and online token <code>fail</code> is declined.</p>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Book a stay</h2>
+      <form id="booking-form" class="stack">
+        <div class="field-row">
+          <label class="field">Full name<input id="g-name" required minlength="2" placeholder="Ayesha Khan"></label>
+          <label class="field">Email<input id="g-email" type="email" required placeholder="ayesha@example.com"></label>
+          <label class="field">Phone<input id="g-phone" required minlength="7" placeholder="+923001234567"></label>
+        </div>
+        <div class="field-row">
+          <label class="field">Room type<select id="room-type"></select></label>
+          <label class="field">Check-in<input id="check-in" type="date" required></label>
+          <label class="field">Check-out<input id="check-out" type="date" required></label>
+          <label class="field">Adults<select id="adults"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+        </div>
+        <label class="field">Package (Builder Director)<select id="package"></select></label>
+        <div class="field">
+          <span>Add-on services</span>
+          <div class="checkbox-grid" id="add-ons"></div>
+        </div>
+        <label class="field">Special requests<textarea id="special-requests" maxlength="500" placeholder="Quiet room, high floor..."></textarea></label>
+        <div class="row">
+          <button class="btn" type="button" id="check-availability">Check availability</button>
+          <button class="btn btn-primary" type="submit">Create booking</button>
+        </div>
+        <div id="availability-result" class="alert hidden"></div>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="row between">
+        <h2>Manage a booking</h2>
+        <div class="row">
+          <input id="booking-id" type="number" min="1" placeholder="Booking #" style="min-height:38px;border:1px solid var(--border);border-radius:8px;padding:6px 10px;width:130px;">
+          <button class="btn btn-primary" type="button" id="load-booking">Load</button>
+        </div>
+      </div>
+      <div id="booking-result" class="stack">
+        <p class="empty">Create a booking above or enter a booking number to view it.</p>
+      </div>
+      <div id="pay-panel" class="card hidden" style="margin-top:14px;background:var(--surface-2);">
+        <h2>Pay booking <span id="pay-booking-id"></span></h2>
+        <form id="pay-form" class="stack">
+          <label class="field">Payment method (Strategy)
+            <select id="pay-method">
+              <option value="cash_on_delivery">Cash on delivery</option>
+              <option value="card">Card</option>
+              <option value="online">Online wallet</option>
+            </select>
+          </label>
+          <div id="card-fields" class="field-row">
+            <label class="field">Card number<input id="card-number" placeholder="4242 4242 4242 4242" autocomplete="off"></label>
+            <label class="field">Card holder<input id="card-holder" placeholder="Name on card"></label>
+            <label class="field">Expiry (MM/YY)<input id="card-expiry" placeholder="12/40"></label>
+            <label class="field">CVV<input id="card-cvv" placeholder="123" inputmode="numeric"></label>
+          </div>
+          <div id="online-fields" class="field-row hidden">
+            <label class="field">Provider
+              <select id="online-provider">
+                <option>paypal</option><option>stripe</option><option>jazzcash</option><option>easypaisa</option>
+              </select>
+            </label>
+            <label class="field">Provider token<input id="online-token" placeholder="tok_abc"></label>
+          </div>
+          <div class="row">
+            <button class="btn btn-primary" type="submit">Pay now</button>
+            <button class="btn" type="button" id="pay-close">Close</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <section class="card" id="notifications-card">
+      <h2>Notifications (Observer output)</h2>
+      <div id="notifications"><p class="empty">Load a booking to see its email, SMS and in-app notifications.</p></div>
+    </section>
+  </main>
+
+  <div id="toasts"></div>
+  <script src="/js/api.js"></script>
+  <script src="/js/guest.js"></script>
+</body>
+</html>
