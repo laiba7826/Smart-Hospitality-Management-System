@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Front desk · Smart Hospitality</title>
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/staff.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-mark">H</span>Smart Hospitality</a>
+    <nav class="nav">
+      <a href="/">Home</a>
+      <a href="/dashboard.html" class="active">Front desk</a>
+      <a href="/housekeeping.html">Housekeeping</a>
+      <a href="/admin.html">Admin</a>
+      <a href="/login.html">Login</a>
+    </nav>
+    <span class="role-chip" id="role-chip">receptionist</span>
+  </header>
+
+  <main class="container">
+    <div class="page-head">
+      <h1>Front desk dashboard</h1>
+      <p>Create and modify bookings, take payments, progress the booking lifecycle, and clear guest requests.</p>
+    </div>
+
+    <section class="grid grid-2">
+      <div class="card">
+        <h2>New booking</h2>
+        <form id="d-booking-form" class="stack">
+          <div class="field-row">
+            <label class="field">Guest name<input id="d-g-name" required minlength="2" placeholder="Ayesha Khan"></label>
+            <label class="field">Email<input id="d-g-email" type="email" required placeholder="ayesha@example.com"></label>
+            <label class="field">Phone<input id="d-g-phone" required minlength="7" placeholder="+923001234567"></label>
+          </div>
+          <div class="field-row">
+            <label class="field">Room type<select id="d-room-type"></select></label>
+            <label class="field">Check-in<input id="d-check-in" type="date" required></label>
+            <label class="field">Check-out<input id="d-check-out" type="date" required></label>
+            <label class="field">Adults<select id="d-adults"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+          </div>
+          <label class="field">Package (Builder Director)<select id="d-package"></select></label>
+          <div class="field">
+            <span>Add-on services</span>
+            <div class="checkbox-grid" id="d-add-ons"></div>
+          </div>
+          <label class="field">Special requests<textarea id="d-special-requests" maxlength="500" placeholder="Late arrival, extra pillows..."></textarea></label>
+          <div class="row">
+            <button class="btn" type="button" id="d-check-availability">Check availability</button>
+            <button class="btn btn-primary" type="submit">Create booking</button>
+          </div>
+          <div id="d-availability-result" class="alert hidden"></div>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="row between">
+          <h2>Booking manager</h2>
+          <div class="row">
+            <input id="d-booking-id" type="number" min="1" placeholder="Booking #" style="min-height:38px;border:1px solid var(--border);border-radius:8px;padding:6px 10px;width:120px;">
+            <button class="btn btn-primary" type="button" id="d-load-booking">Load</button>
+          </div>
+        </div>
+        <div id="d-booking-result" class="stack">
+          <p class="empty">Create a booking or load one by number.</p>
+        </div>
+
+        <div id="d-pay-panel" class="card hidden" style="margin-top:14px;background:var(--surface-2);">
+          <h3>Take payment for booking <span id="d-pay-booking-id"></span></h3>
+          <form id="d-pay-form" class="stack">
+            <div class="field">
+              <label for="d-pay-method">Payment method (Strategy)</label>
+              <select id="d-pay-method">
+                <option value="cash_on_delivery">Cash on delivery</option>
+                <option value="card">Card</option>
+                <option value="online">Online wallet</option>
+              </select>
+            </div>
+            <div id="d-card-fields" class="field-row">
+              <label class="field">Card number<input id="d-card-number" placeholder="4242 4242 4242 4242" autocomplete="off"></label>
+              <label class="field">Card holder<input id="d-card-holder" placeholder="Name on card"></label>
+              <label class="field">Expiry (MM/YY)<input id="d-card-expiry" placeholder="12/40"></label>
+              <label class="field">CVV<input id="d-card-cvv" placeholder="123" inputmode="numeric"></label>
+            </div>
+            <div id="d-online-fields" class="field-row hidden">
+              <label class="field">Provider
+                <select id="d-online-provider">
+                  <option>paypal</option><option>stripe</option><option>jazzcash</option><option>easypaisa</option>
+                </select>
+              </label>
+              <label class="field">Provider token<input id="d-online-token" placeholder="tok_abc"></label>
+            </div>
+            <div class="row">
+              <button class="btn btn-primary" type="submit">Confirm payment</button>
+              <button class="btn" type="button" id="d-pay-close">Close</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="d-edit-panel" class="card hidden" style="margin-top:14px;background:var(--surface-2);">
+          <h3>Modify pending booking</h3>
+          <form id="d-edit-form" class="stack">
+            <div class="field-row">
+              <label class="field">Room type<select id="d-edit-room-type"></select></label>
+              <label class="field">Check-in<input id="d-edit-check-in" type="date"></label>
+              <label class="field">Check-out<input id="d-edit-check-out" type="date"></label>
+              <label class="field">Adults<select id="d-edit-adults"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+            </div>
+            <div class="field">
+              <span>Add-on services</span>
+              <div class="checkbox-grid" id="d-edit-add-ons"></div>
+            </div>
+            <label class="field">Special requests<textarea id="d-edit-special-requests" maxlength="500"></textarea></label>
+            <div class="row">
+              <button class="btn btn-primary" type="submit">Save changes</button>
+              <button class="btn" type="button" id="d-edit-close">Close</button>
+            </div>
+          </form>
+        </div>
+
+        <h3 style="margin-top:18px;">Booking notifications (Observer)</h3>
+        <div id="d-notifications"><p class="empty">Load a booking to see notifications.</p></div>
+      </div>
+    </section>
+
+    <section class="grid grid-2">
+      <div class="card">
+        <div class="row between">
+          <h2>Guest requests <span class="badge" id="request-count">0</span></h2>
+          <button class="btn btn-sm" type="button" id="refresh-requests">Refresh</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>#</th><th>Guest</th><th>Room</th><th>Request</th><th>Status</th><th>Update</th></tr></thead>
+            <tbody id="request-rows"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row between">
+          <h2>Room board</h2>
+          <button class="btn btn-sm" type="button" id="refresh-rooms">Refresh</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Room</th><th>Type</th><th>Rate</th><th>Status</th></tr></thead>
+            <tbody id="room-board"><tr><td colspan="4" class="empty">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toasts"></div>
+  <script src="/js/api.js"></script>
+  <script src="/js/dashboard.js"></script>
+</body>
+</html>

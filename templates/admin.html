@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin · Smart Hospitality</title>
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-mark">H</span>Smart Hospitality</a>
+    <nav class="nav">
+      <a href="/">Home</a>
+      <a href="/dashboard.html">Front desk</a>
+      <a href="/housekeeping.html">Housekeeping</a>
+      <a href="/admin.html" class="active">Admin</a>
+      <a href="/login.html">Login</a>
+    </nav>
+    <span class="role-chip" id="role-chip">admin</span>
+  </header>
+
+  <main class="container">
+    <div class="page-head">
+      <h1>Admin console</h1>
+      <p>Analytics, room inventory, staff accounts, pricing rules, and room assignments.</p>
+    </div>
+
+    <section class="card">
+      <div class="row between">
+        <h2>Analytics</h2>
+        <button class="btn btn-sm" type="button" id="refresh-analytics">Refresh</button>
+      </div>
+      <div class="grid grid-4" id="analytics-grid"><p class="empty">Loading…</p></div>
+    </section>
+
+    <section class="card">
+      <h2>Pricing rules (Pricing Strategy configuration)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Rule</th><th>Surcharge %</th><th>Tax %</th><th></th></tr></thead>
+          <tbody id="pricing-rows"><tr><td colspan="4" class="empty">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Rooms</h2>
+      <form id="room-create-form" class="stack" style="margin-bottom:14px;">
+        <div class="field-row">
+          <label class="field">Number<input id="room-number" required placeholder="403"></label>
+          <label class="field">Type
+            <select id="room-type"><option>single</option><option>double</option><option>suite</option></select>
+          </label>
+          <label class="field">Price / night<input id="room-price" type="number" min="1" step="0.01" required placeholder="150"></label>
+          <label class="field">Amenities (comma separated)<input id="room-amenities" placeholder="Wi-Fi, Balcony"></label>
+        </div>
+        <div class="row"><button class="btn btn-primary" type="submit">Add room</button></div>
+      </form>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Room</th><th>Type</th><th>Price</th><th>Status</th><th>Amenities</th><th>Assigned staff</th><th>Actions</th></tr></thead>
+          <tbody id="admin-room-rows"><tr><td colspan="7" class="empty">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Staff</h2>
+      <form id="staff-create-form" class="stack" style="margin-bottom:14px;">
+        <div class="field-row">
+          <label class="field">Name<input id="staff-name" required minlength="2" placeholder="Maya Khan"></label>
+          <label class="field">Email<input id="staff-email" type="email" required placeholder="maya@example.com"></label>
+          <label class="field">Role
+            <select id="staff-role"><option>receptionist</option><option>housekeeping</option><option>admin</option></select>
+          </label>
+        </div>
+        <div class="row"><button class="btn btn-primary" type="submit">Add staff</button></div>
+      </form>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody id="admin-staff-rows"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div id="toasts"></div>
+  <script src="/js/api.js"></script>
+  <script src="/js/admin.js"></script>
+</body>
+</html>

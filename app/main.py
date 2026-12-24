@@ -43,26 +43,38 @@ app.include_router(booking.router)
 app.include_router(staff.router)
 app.include_router(guest_requests.router)
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 TEMPLATES_ROOT = PROJECT_ROOT / "templates"
 STATIC_ROOT = PROJECT_ROOT / "static"
 FRONTEND_PAGES = {"index", "login", "register", "dashboard", "housekeeping", "guest", "admin"}
 
 
+def _frontend_file(name: str):
+    path = TEMPLATES_ROOT / name
+    if not path.is_file():
+        return JSONResponse(
+            status_code=404,
+            content={"detail": "Frontend assets not found; API docs are at /docs"},
+        )
+    return FileResponse(path)
+
+
 @app.get("/", include_in_schema=False)
 def frontend_home():
-    return FileResponse(TEMPLATES_ROOT / "index.html")
+    return _frontend_file("index.html")
 
 
 @app.get("/{page}.html", include_in_schema=False)
 def frontend_page(page: str):
     if page not in FRONTEND_PAGES:
         return JSONResponse(status_code=404, content={"detail": "Not found"})
-    return FileResponse(TEMPLATES_ROOT / f"{page}.html")
+    return _frontend_file(f"{page}.html")
 
 
-app.mount("/css", StaticFiles(directory=STATIC_ROOT / "css"), name="frontend-css")
-app.mount("/js", StaticFiles(directory=STATIC_ROOT / "js"), name="frontend-js")
+if (STATIC_ROOT / "css").is_dir():
+    app.mount("/css", StaticFiles(directory=STATIC_ROOT / "css"), name="frontend-css")
+if (STATIC_ROOT / "js").is_dir():
+    app.mount("/js", StaticFiles(directory=STATIC_ROOT / "js"), name="frontend-js")
 
 
 @app.exception_handler(HotelError)

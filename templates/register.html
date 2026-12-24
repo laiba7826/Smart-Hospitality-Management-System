@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Guest registration · Smart Hospitality</title>
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/guest.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-mark">H</span>Smart Hospitality</a>
+    <nav class="nav">
+      <a href="/">Home</a>
+      <a href="/guest.html">Guest</a>
+      <a href="/login.html">Login</a>
+      <a href="/register.html" class="active">Register</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div class="page-head">
+      <h1>Guest registration</h1>
+      <p>Save your details on this device so the guest booking form is pre-filled.</p>
+    </div>
+
+    <section class="card" style="max-width: 520px;">
+      <form id="register-form" class="stack">
+        <label class="field">Full name
+          <input id="name" required minlength="2" placeholder="Ayesha Khan">
+        </label>
+        <label class="field">Email
+          <input id="email" type="email" required placeholder="ayesha@example.com">
+        </label>
+        <label class="field">Phone
+          <input id="phone" required minlength="7" placeholder="+923001234567">
+        </label>
+        <button class="btn btn-primary" type="submit">Save profile and continue</button>
+        <p class="muted small">This demo has no authentication backend; the profile is stored in your browser only.</p>
+      </form>
+    </section>
+  </main>
+
+  <div id="toasts"></div>
+  <script src="/js/api.js"></script>
+  <script>
+    setRole("guest");
+    const profile = getGuestProfile();
+    if (profile) {
+      qs("name").value = profile.name || "";
+      qs("email").value = profile.email || "";
+      qs("phone").value = profile.phone || "";
+    }
+    qs("register-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      setGuestProfile({
+        name: qs("name").value.trim(),
+        email: qs("email").value.trim().toLowerCase(),
+        phone: qs("phone").value.trim(),
+      });
+      toast("Guest profile saved", "success");
+      window.location.href = "/guest.html";
+    });
+  </script>
+</body>
+</html>
